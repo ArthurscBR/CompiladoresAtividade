@@ -74,7 +74,7 @@
 #include <math.h>
 #include <string.h>
 
-typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE}NodeType;
+typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE, NODE_TEXTO}NodeType;
 
 typedef enum {
     TIPO_INTEIRO,
@@ -98,6 +98,11 @@ typedef struct v_real { /*Estrutura de um número*/
 	int nodetype;
 	float number;
 }ValorReal;
+
+typedef struct valor_texto {
+    int nodetype;
+    char texto[100];
+} ValorTexto;
 
 typedef struct nome_var { /*Estrutura de um nome de variável*/
 	int nodetype;
@@ -166,6 +171,15 @@ Ast * newvalor(float d) {	/*Função de que cria um número (folha)*/
 	return (Ast*)new; /*é necesseário convertar para AST, antes de ser inserido na árvore*/
 }
 
+Ast *newtexto(char texto[100]) {
+    ValorTexto *new = (ValorTexto*) malloc(sizeof(ValorTexto));
+
+    new->nodetype = NODE_TEXTO;
+    strcpy(new->texto, texto);
+
+    return (Ast*)new;
+}
+
 Ast * newvari(int nodetype, char nome[50]) {/*Função de que cria um nó do tipo variável*/
 	NomeVariavel *new = (NomeVariavel*) malloc(sizeof(NomeVariavel));
 	new->nodetype = nodetype;
@@ -222,8 +236,14 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 		case NODE_REAL: return ((ValorReal*)a)->number; break;
         case NODE_SOMA: return eval(a->left) + eval(a->right); break;
         case NODE_MULT: return eval(a->left) * eval(a->right); break;
-		case NODE_IMPRIMIR: v = eval(a->left);		/*Recupera um valor*/
-							printf ("%.2f\n",v); break;  /*imprime o valor*/
+		case NODE_IMPRIMIR:
+						if (a->left->nodetype == NODE_TEXTO) {
+							printf("%s\n", ((ValorTexto*)a->left)->texto);
+						} else {
+							v = eval(a->left);
+							printf("%.2f\n", v);
+						}
+						break;  /*imprime o valor*/
 		case NODE_IF:
 						if (eval(((Flow *)a)->cond) == 1) {	/*executa a condição / teste*/
 							if (((Flow *)a)->tl)		/*Se existir árvore à esquerda*/
@@ -289,7 +309,7 @@ void yyerror (char *s){
 }
 
 
-#line 293 "sintatico.tab.c"
+#line 313 "sintatico.tab.c"
 
 # ifndef YY_CAST
 #  ifdef __cplusplus
@@ -339,7 +359,8 @@ extern int yydebug;
     DECL = 264,                    /* DECL  */
     WHILE = 265,                   /* WHILE  */
     TIPO_INT = 266,                /* TIPO_INT  */
-    TIPO_FLOAT = 267               /* TIPO_FLOAT  */
+    TIPO_FLOAT = 267,              /* TIPO_FLOAT  */
+    TEXTO = 268                    /* TEXTO  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -348,7 +369,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 223 "sintatico.y"
+#line 243 "sintatico.y"
 
 	float real;
 	int op_log;
@@ -356,7 +377,7 @@ union YYSTYPE
 	Ast *a;
 	
 
-#line 360 "sintatico.tab.c"
+#line 381 "sintatico.tab.c"
 
 };
 typedef union YYSTYPE YYSTYPE;
@@ -389,21 +410,22 @@ enum yysymbol_kind_t
   YYSYMBOL_WHILE = 10,                     /* WHILE  */
   YYSYMBOL_TIPO_INT = 11,                  /* TIPO_INT  */
   YYSYMBOL_TIPO_FLOAT = 12,                /* TIPO_FLOAT  */
-  YYSYMBOL_13_ = 13,                       /* '='  */
-  YYSYMBOL_14_ = 14,                       /* '+'  */
-  YYSYMBOL_15_ = 15,                       /* '-'  */
-  YYSYMBOL_16_ = 16,                       /* '*'  */
-  YYSYMBOL_17_ = 17,                       /* '/'  */
-  YYSYMBOL_18_ = 18,                       /* '('  */
-  YYSYMBOL_19_ = 19,                       /* ')'  */
-  YYSYMBOL_20_ = 20,                       /* '{'  */
-  YYSYMBOL_21_ = 21,                       /* '}'  */
-  YYSYMBOL_YYACCEPT = 22,                  /* $accept  */
-  YYSYMBOL_val = 23,                       /* val  */
-  YYSYMBOL_prog = 24,                      /* prog  */
-  YYSYMBOL_stmt = 25,                      /* stmt  */
-  YYSYMBOL_exp = 26,                       /* exp  */
-  YYSYMBOL_list = 27                       /* list  */
+  YYSYMBOL_TEXTO = 13,                     /* TEXTO  */
+  YYSYMBOL_14_ = 14,                       /* '='  */
+  YYSYMBOL_15_ = 15,                       /* '+'  */
+  YYSYMBOL_16_ = 16,                       /* '-'  */
+  YYSYMBOL_17_ = 17,                       /* '*'  */
+  YYSYMBOL_18_ = 18,                       /* '/'  */
+  YYSYMBOL_19_ = 19,                       /* '('  */
+  YYSYMBOL_20_ = 20,                       /* ')'  */
+  YYSYMBOL_21_ = 21,                       /* '{'  */
+  YYSYMBOL_22_ = 22,                       /* '}'  */
+  YYSYMBOL_YYACCEPT = 23,                  /* $accept  */
+  YYSYMBOL_val = 24,                       /* val  */
+  YYSYMBOL_prog = 25,                      /* prog  */
+  YYSYMBOL_stmt = 26,                      /* stmt  */
+  YYSYMBOL_exp = 27,                       /* exp  */
+  YYSYMBOL_list = 28                       /* list  */
 };
 typedef enum yysymbol_kind_t yysymbol_kind_t;
 
@@ -731,19 +753,19 @@ union yyalloc
 /* YYFINAL -- State number of the termination state.  */
 #define YYFINAL  18
 /* YYLAST -- Last index in YYTABLE.  */
-#define YYLAST   101
+#define YYLAST   110
 
 /* YYNTOKENS -- Number of terminals.  */
-#define YYNTOKENS  22
+#define YYNTOKENS  23
 /* YYNNTS -- Number of nonterminals.  */
 #define YYNNTS  6
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  22
+#define YYNRULES  23
 /* YYNSTATES -- Number of states.  */
-#define YYNSTATES  54
+#define YYNSTATES  55
 
 /* YYMAXUTOK -- Last valid token kind.  */
-#define YYMAXUTOK   267
+#define YYMAXUTOK   268
 
 
 /* YYTRANSLATE(TOKEN-NUM) -- Symbol number corresponding to TOKEN-NUM
@@ -761,15 +783,15 @@ static const yytype_int8 yytranslate[] =
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
-      18,    19,    16,    14,     2,    15,     2,    17,     2,     2,
+      19,    20,    17,    15,     2,    16,     2,    18,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
-       2,    13,     2,     2,     2,     2,     2,     2,     2,     2,
-       2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
-       2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
+       2,    14,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
-       2,     2,     2,    20,     2,    21,     2,     2,     2,     2,
+       2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
+       2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
+       2,     2,     2,    21,     2,    22,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
@@ -783,16 +805,16 @@ static const yytype_int8 yytranslate[] =
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     1,     2,     3,     4,
-       5,     6,     7,     8,     9,    10,    11,    12
+       5,     6,     7,     8,     9,    10,    11,    12,    13
 };
 
 #if YYDEBUG
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   244,   244,   250,   253,   259,   260,   261,   262,   263,
-     264,   265,   266,   269,   270,   271,   272,   273,   274,   275,
-     276,   279,   280
+       0,   265,   265,   271,   274,   280,   281,   282,   283,   284,
+     285,   286,   287,   290,   291,   292,   293,   294,   295,   296,
+     297,   298,   301,   302
 };
 #endif
 
@@ -809,9 +831,9 @@ static const char *yysymbol_name (yysymbol_kind_t yysymbol) YY_ATTRIBUTE_UNUSED;
 static const char *const yytname[] =
 {
   "\"end of file\"", "error", "\"invalid token\"", "NUM", "CMP", "VARS",
-  "IF", "ELSE", "PRINT", "DECL", "WHILE", "TIPO_INT", "TIPO_FLOAT", "'='",
-  "'+'", "'-'", "'*'", "'/'", "'('", "')'", "'{'", "'}'", "$accept", "val",
-  "prog", "stmt", "exp", "list", YY_NULLPTR
+  "IF", "ELSE", "PRINT", "DECL", "WHILE", "TIPO_INT", "TIPO_FLOAT",
+  "TEXTO", "'='", "'+'", "'-'", "'*'", "'/'", "'('", "')'", "'{'", "'}'",
+  "$accept", "val", "prog", "stmt", "exp", "list", YY_NULLPTR
 };
 
 static const char *
@@ -821,7 +843,7 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 }
 #endif
 
-#define YYPACT_NINF (-12)
+#define YYPACT_NINF (-17)
 
 #define yypact_value_is_default(Yyn) \
   ((Yyn) == YYPACT_NINF)
@@ -835,12 +857,12 @@ yysymbol_name (yysymbol_kind_t yysymbol)
    STATE-NUM.  */
 static const yytype_int8 yypact[] =
 {
-      89,    -8,    -6,    13,     3,    14,     5,    28,    44,    89,
-     -12,    78,    78,    78,   -12,    78,   -12,   -12,   -12,   -12,
-     -12,   -12,    78,    -1,    20,    56,    63,    72,    78,    78,
-      78,    78,    78,    27,   -12,    29,   -12,    26,   -10,   -10,
-     -12,   -12,    89,    89,   -12,    17,    45,    61,   -12,   -12,
-      49,    89,    53,   -12
+      98,    -7,   -16,     4,     3,    16,    19,    36,    44,    98,
+     -17,    76,    76,    76,   -17,    76,   -17,   -17,   -17,   -17,
+     -17,   -17,   -17,    76,    69,    39,    45,    54,    60,    76,
+      76,    76,    76,    76,    24,   -17,    27,   -17,    84,   -12,
+     -12,   -17,   -17,    98,    98,   -17,     5,    20,    59,   -17,
+     -17,    30,    98,    28,   -17
 };
 
 /* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
@@ -850,22 +872,22 @@ static const yytype_int8 yydefact[] =
 {
        0,     0,     0,     0,     0,     0,     0,     0,     0,     2,
        3,     0,     0,     0,     5,     0,     6,     7,     1,     4,
-      19,    20,     0,     8,     0,     0,     0,     0,     0,     0,
-       0,     0,     0,     0,    12,     0,    17,    18,    13,    14,
-      15,    16,     0,     0,    21,     0,     0,     9,    22,    11,
-       0,     0,     0,    10
+      19,    20,    21,     0,     8,     0,     0,     0,     0,     0,
+       0,     0,     0,     0,     0,    12,     0,    17,    18,    13,
+      14,    15,    16,     0,     0,    22,     0,     0,     9,    23,
+      11,     0,     0,     0,    10
 };
 
 /* YYPGOTO[NTERM-NUM].  */
 static const yytype_int8 yypgoto[] =
 {
-     -12,   -12,   -12,     0,   -11,    41
+     -17,   -17,   -17,     0,   -11,    38
 };
 
 /* YYDEFGOTO[NTERM-NUM].  */
 static const yytype_int8 yydefgoto[] =
 {
-       0,     8,     9,    44,    23,    45
+       0,     8,     9,    45,    24,    46
 };
 
 /* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
@@ -873,52 +895,54 @@ static const yytype_int8 yydefgoto[] =
    number is the opposite.  If YYTABLE_NINF, syntax error.  */
 static const yytype_int8 yytable[] =
 {
-      10,    24,    25,    28,    26,    11,    31,    32,    14,    19,
-      16,    27,    12,    29,    30,    31,    32,    37,    38,    39,
-      40,    41,     1,     2,    28,     3,     4,     5,     6,     7,
-      -1,    13,    15,    17,    29,    30,    31,    32,    47,    33,
-      29,    30,    31,    32,    18,    48,    48,    42,     0,    43,
-       1,     2,    48,     3,     4,     5,     6,     7,     1,     2,
-      28,     3,     4,     5,     6,     7,    49,    28,    50,    51,
-      29,    30,    31,    32,    53,    34,    28,    29,    30,    31,
-      32,    20,    35,    21,    46,     0,    29,    30,    31,    32,
-       0,    36,    52,     0,     1,     2,    22,     3,     4,     5,
-       6,     7
+      10,    25,    26,    12,    27,    32,    33,    11,    14,    19,
+       1,     2,    28,     3,     4,     5,     6,     7,    38,    39,
+      40,    41,    42,    13,    16,     1,     2,    48,     3,     4,
+       5,     6,     7,     1,     2,    15,     3,     4,     5,     6,
+       7,    17,    50,    29,    18,    43,    49,    49,    44,    29,
+      54,    52,     0,    49,    30,    31,    32,    33,    29,    34,
+      30,    31,    32,    33,    29,    35,    51,     0,     0,    30,
+      31,    32,    33,    29,    36,    30,    31,    32,    33,    20,
+      37,    21,    47,     0,    30,    31,    32,    33,    -1,    22,
+      53,     0,     0,     0,     0,    23,     0,     0,     0,    30,
+      31,    32,    33,     1,     2,     0,     3,     4,     5,     6,
+       7
 };
 
 static const yytype_int8 yycheck[] =
 {
-       0,    12,    13,     4,    15,    13,    16,    17,     5,     9,
-       5,    22,    18,    14,    15,    16,    17,    28,    29,    30,
-      31,    32,     5,     6,     4,     8,     9,    10,    11,    12,
-       4,    18,    18,     5,    14,    15,    16,    17,    21,    19,
-      14,    15,    16,    17,     0,    45,    46,    20,    -1,    20,
-       5,     6,    52,     8,     9,    10,    11,    12,     5,     6,
-       4,     8,     9,    10,    11,    12,    21,     4,     7,    20,
-      14,    15,    16,    17,    21,    19,     4,    14,    15,    16,
-      17,     3,    19,     5,    43,    -1,    14,    15,    16,    17,
-      -1,    19,    51,    -1,     5,     6,    18,     8,     9,    10,
-      11,    12
+       0,    12,    13,    19,    15,    17,    18,    14,     5,     9,
+       5,     6,    23,     8,     9,    10,    11,    12,    29,    30,
+      31,    32,    33,    19,     5,     5,     6,    22,     8,     9,
+      10,    11,    12,     5,     6,    19,     8,     9,    10,    11,
+      12,     5,    22,     4,     0,    21,    46,    47,    21,     4,
+      22,    21,    -1,    53,    15,    16,    17,    18,     4,    20,
+      15,    16,    17,    18,     4,    20,     7,    -1,    -1,    15,
+      16,    17,    18,     4,    20,    15,    16,    17,    18,     3,
+      20,     5,    44,    -1,    15,    16,    17,    18,     4,    13,
+      52,    -1,    -1,    -1,    -1,    19,    -1,    -1,    -1,    15,
+      16,    17,    18,     5,     6,    -1,     8,     9,    10,    11,
+      12
 };
 
 /* YYSTOS[STATE-NUM] -- The symbol kind of the accessing symbol of
    state STATE-NUM.  */
 static const yytype_int8 yystos[] =
 {
-       0,     5,     6,     8,     9,    10,    11,    12,    23,    24,
-      25,    13,    18,    18,     5,    18,     5,     5,     0,    25,
-       3,     5,    18,    26,    26,    26,    26,    26,     4,    14,
-      15,    16,    17,    19,    19,    19,    19,    26,    26,    26,
-      26,    26,    20,    20,    25,    27,    27,    21,    25,    21,
-       7,    20,    27,    21
+       0,     5,     6,     8,     9,    10,    11,    12,    24,    25,
+      26,    14,    19,    19,     5,    19,     5,     5,     0,    26,
+       3,     5,    13,    19,    27,    27,    27,    27,    27,     4,
+      15,    16,    17,    18,    20,    20,    20,    20,    27,    27,
+      27,    27,    27,    21,    21,    26,    28,    28,    22,    26,
+      22,     7,    21,    28,    22
 };
 
 /* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
 static const yytype_int8 yyr1[] =
 {
-       0,    22,    23,    24,    24,    25,    25,    25,    25,    25,
-      25,    25,    25,    26,    26,    26,    26,    26,    26,    26,
-      26,    27,    27
+       0,    23,    24,    25,    25,    26,    26,    26,    26,    26,
+      26,    26,    26,    27,    27,    27,    27,    27,    27,    27,
+      27,    27,    28,    28
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
@@ -926,7 +950,7 @@ static const yytype_int8 yyr2[] =
 {
        0,     2,     1,     1,     2,     2,     2,     2,     3,     7,
       11,     7,     4,     3,     3,     3,     3,     3,     3,     1,
-       1,     1,     2
+       1,     1,     1,     2
 };
 
 
@@ -1390,140 +1414,146 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* val: prog  */
-#line 244 "sintatico.y"
+#line 265 "sintatico.y"
           {
     raiz = (yyvsp[0].a);
     (yyval.a) = (yyvsp[0].a);
 }
-#line 1399 "sintatico.tab.c"
+#line 1423 "sintatico.tab.c"
     break;
 
   case 3: /* prog: stmt  */
-#line 250 "sintatico.y"
+#line 271 "sintatico.y"
            {
     (yyval.a) = (yyvsp[0].a);
 }
-#line 1407 "sintatico.tab.c"
+#line 1431 "sintatico.tab.c"
     break;
 
   case 4: /* prog: prog stmt  */
-#line 253 "sintatico.y"
+#line 274 "sintatico.y"
             {
     (yyval.a) = newast(NODE_BLOCO, (yyvsp[-1].a), (yyvsp[0].a));
 }
-#line 1415 "sintatico.tab.c"
-    break;
-
-  case 5: /* stmt: DECL VARS  */
-#line 259 "sintatico.y"
-                  {(yyval.a) = newdecl(TIPO_REAL, (yyvsp[0].str));}
-#line 1421 "sintatico.tab.c"
-    break;
-
-  case 6: /* stmt: TIPO_INT VARS  */
-#line 260 "sintatico.y"
-                      {(yyval.a) = newdecl(TIPO_INTEIRO, (yyvsp[0].str));}
-#line 1427 "sintatico.tab.c"
-    break;
-
-  case 7: /* stmt: TIPO_FLOAT VARS  */
-#line 261 "sintatico.y"
-                        {(yyval.a) = newdecl(TIPO_REAL, (yyvsp[0].str));}
-#line 1433 "sintatico.tab.c"
-    break;
-
-  case 8: /* stmt: VARS '=' exp  */
-#line 262 "sintatico.y"
-                             {(yyval.a) = newatrib((yyvsp[-2].str),(yyvsp[0].a));}
 #line 1439 "sintatico.tab.c"
     break;
 
-  case 9: /* stmt: IF '(' exp ')' '{' list '}'  */
-#line 263 "sintatico.y"
-                                            {(yyval.a) = newflow(NODE_IF, (yyvsp[-4].a), (yyvsp[-1].a), NULL);}
+  case 5: /* stmt: DECL VARS  */
+#line 280 "sintatico.y"
+                  {(yyval.a) = newdecl(TIPO_REAL, (yyvsp[0].str));}
 #line 1445 "sintatico.tab.c"
     break;
 
-  case 10: /* stmt: IF '(' exp ')' '{' list '}' ELSE '{' list '}'  */
-#line 264 "sintatico.y"
-                                                              {(yyval.a) = newflow(NODE_IF_ELSE, (yyvsp[-8].a), (yyvsp[-5].a), (yyvsp[-1].a));}
+  case 6: /* stmt: TIPO_INT VARS  */
+#line 281 "sintatico.y"
+                      {(yyval.a) = newdecl(TIPO_INTEIRO, (yyvsp[0].str));}
 #line 1451 "sintatico.tab.c"
     break;
 
-  case 11: /* stmt: WHILE '(' exp ')' '{' list '}'  */
-#line 265 "sintatico.y"
-                                           {(yyval.a) = newflow(NODE_WHILE, (yyvsp[-4].a), (yyvsp[-1].a), NULL);}
+  case 7: /* stmt: TIPO_FLOAT VARS  */
+#line 282 "sintatico.y"
+                        {(yyval.a) = newdecl(TIPO_REAL, (yyvsp[0].str));}
 #line 1457 "sintatico.tab.c"
     break;
 
-  case 12: /* stmt: PRINT '(' exp ')'  */
-#line 266 "sintatico.y"
-                                  {(yyval.a) = newast(NODE_IMPRIMIR,(yyvsp[-1].a),NULL);}
+  case 8: /* stmt: VARS '=' exp  */
+#line 283 "sintatico.y"
+                             {(yyval.a) = newatrib((yyvsp[-2].str),(yyvsp[0].a));}
 #line 1463 "sintatico.tab.c"
     break;
 
-  case 13: /* exp: exp '+' exp  */
-#line 269 "sintatico.y"
-                 {(yyval.a) = newast(NODE_SOMA,(yyvsp[-2].a),(yyvsp[0].a));}
+  case 9: /* stmt: IF '(' exp ')' '{' list '}'  */
+#line 284 "sintatico.y"
+                                            {(yyval.a) = newflow(NODE_IF, (yyvsp[-4].a), (yyvsp[-1].a), NULL);}
 #line 1469 "sintatico.tab.c"
     break;
 
-  case 14: /* exp: exp '-' exp  */
-#line 270 "sintatico.y"
-                  {(yyval.a) = newast(NODE_SUB,(yyvsp[-2].a),(yyvsp[0].a));}
+  case 10: /* stmt: IF '(' exp ')' '{' list '}' ELSE '{' list '}'  */
+#line 285 "sintatico.y"
+                                                              {(yyval.a) = newflow(NODE_IF_ELSE, (yyvsp[-8].a), (yyvsp[-5].a), (yyvsp[-1].a));}
 #line 1475 "sintatico.tab.c"
     break;
 
-  case 15: /* exp: exp '*' exp  */
-#line 271 "sintatico.y"
-                  {(yyval.a) = newast(NODE_MULT,(yyvsp[-2].a),(yyvsp[0].a));}
+  case 11: /* stmt: WHILE '(' exp ')' '{' list '}'  */
+#line 286 "sintatico.y"
+                                           {(yyval.a) = newflow(NODE_WHILE, (yyvsp[-4].a), (yyvsp[-1].a), NULL);}
 #line 1481 "sintatico.tab.c"
     break;
 
-  case 16: /* exp: exp '/' exp  */
-#line 272 "sintatico.y"
-                  {(yyval.a) = newast(NODE_DIV,(yyvsp[-2].a),(yyvsp[0].a));}
+  case 12: /* stmt: PRINT '(' exp ')'  */
+#line 287 "sintatico.y"
+                                  {(yyval.a) = newast(NODE_IMPRIMIR,(yyvsp[-1].a),NULL);}
 #line 1487 "sintatico.tab.c"
     break;
 
-  case 17: /* exp: '(' exp ')'  */
-#line 273 "sintatico.y"
-                  {(yyval.a) = (yyvsp[-1].a);}
+  case 13: /* exp: exp '+' exp  */
+#line 290 "sintatico.y"
+                 {(yyval.a) = newast(NODE_SOMA,(yyvsp[-2].a),(yyvsp[0].a));}
 #line 1493 "sintatico.tab.c"
     break;
 
-  case 18: /* exp: exp CMP exp  */
-#line 274 "sintatico.y"
-                  {(yyval.a) = newcmp((yyvsp[-1].op_log),(yyvsp[-2].a),(yyvsp[0].a));}
+  case 14: /* exp: exp '-' exp  */
+#line 291 "sintatico.y"
+                  {(yyval.a) = newast(NODE_SUB,(yyvsp[-2].a),(yyvsp[0].a));}
 #line 1499 "sintatico.tab.c"
     break;
 
-  case 19: /* exp: NUM  */
-#line 275 "sintatico.y"
-          {(yyval.a) = newvalor((yyvsp[0].real));}
+  case 15: /* exp: exp '*' exp  */
+#line 292 "sintatico.y"
+                  {(yyval.a) = newast(NODE_MULT,(yyvsp[-2].a),(yyvsp[0].a));}
 #line 1505 "sintatico.tab.c"
     break;
 
-  case 20: /* exp: VARS  */
-#line 276 "sintatico.y"
-           {(yyval.a) = newvari(NODE_VALOR_VAR,(yyvsp[0].str));}
+  case 16: /* exp: exp '/' exp  */
+#line 293 "sintatico.y"
+                  {(yyval.a) = newast(NODE_DIV,(yyvsp[-2].a),(yyvsp[0].a));}
 #line 1511 "sintatico.tab.c"
     break;
 
-  case 21: /* list: stmt  */
-#line 279 "sintatico.y"
-                    {(yyval.a) = (yyvsp[0].a);}
+  case 17: /* exp: '(' exp ')'  */
+#line 294 "sintatico.y"
+                  {(yyval.a) = (yyvsp[-1].a);}
 #line 1517 "sintatico.tab.c"
     break;
 
-  case 22: /* list: list stmt  */
-#line 280 "sintatico.y"
-                                  { (yyval.a) = newast(NODE_BLOCO, (yyvsp[-1].a), (yyvsp[0].a));	}
+  case 18: /* exp: exp CMP exp  */
+#line 295 "sintatico.y"
+                  {(yyval.a) = newcmp((yyvsp[-1].op_log),(yyvsp[-2].a),(yyvsp[0].a));}
 #line 1523 "sintatico.tab.c"
     break;
 
+  case 19: /* exp: NUM  */
+#line 296 "sintatico.y"
+          {(yyval.a) = newvalor((yyvsp[0].real));}
+#line 1529 "sintatico.tab.c"
+    break;
 
-#line 1527 "sintatico.tab.c"
+  case 20: /* exp: VARS  */
+#line 297 "sintatico.y"
+           {(yyval.a) = newvari(NODE_VALOR_VAR,(yyvsp[0].str));}
+#line 1535 "sintatico.tab.c"
+    break;
+
+  case 21: /* exp: TEXTO  */
+#line 298 "sintatico.y"
+                { (yyval.a) = newtexto(yylval.str); }
+#line 1541 "sintatico.tab.c"
+    break;
+
+  case 22: /* list: stmt  */
+#line 301 "sintatico.y"
+                    {(yyval.a) = (yyvsp[0].a);}
+#line 1547 "sintatico.tab.c"
+    break;
+
+  case 23: /* list: list stmt  */
+#line 302 "sintatico.y"
+                                  { (yyval.a) = newast(NODE_BLOCO, (yyvsp[-1].a), (yyvsp[0].a));	}
+#line 1553 "sintatico.tab.c"
+    break;
+
+
+#line 1557 "sintatico.tab.c"
 
       default: break;
     }
@@ -1716,7 +1746,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 283 "sintatico.y"
+#line 305 "sintatico.y"
 
 
 #include "lex.yy.c"

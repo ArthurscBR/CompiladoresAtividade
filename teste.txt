@@ -61,3 +61,7 @@ repete (b < 6) {
 }
 
 escreva(b)
+
+escreva("Ola, mundo!")
+escreva("Minha primeira string!")
+escreva(10 + 20)

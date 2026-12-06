@@ -31,8 +31,8 @@
 
 #define FLEX_SCANNER
 #define YY_FLEX_MAJOR_VERSION 2
-#define YY_FLEX_MINOR_VERSION 6
-#define YY_FLEX_SUBMINOR_VERSION 10
+#define YY_FLEX_MINOR_VERSION 7
+#define YY_FLEX_SUBMINOR_VERSION 9
 #if YY_FLEX_SUBMINOR_VERSION > 0
 #define FLEX_BETA
 #endif
@@ -41,30 +41,15 @@
 
 /* begin standard C headers. */
 
-/* Feature test macros. Flex uses functions that require a minimum set of
- * macros defined. As defining some macros may hide function declarations that
- * user code might use, be conservative and respect user's definitions as much
- * as possible. In glibc, feature test macros may not be all set up until one
- * of the libc header (that includes <features.h>) is included. This creates
- * a circular dependency when we check the macros. <assert.h> is the safest
- * header we can include and does not declare too many functions we don't need.
+/* The scanner calls fileno(), which a strict ISO C mode does not declare.
+ * Declare it here, and leave the feature test macros alone: defining them
+ * before the program's own includes would hide declarations the program
+ * uses, such as those in the system's networking headers.
  */
-#if !defined(__GNU_LIBRARY__) && defined(__STDC__)
-#include <assert.h>
-#endif
-#if !(defined(_POSIX_C_SOURCE) || defined(_XOPEN_SOURCE) || \
-    defined(_POSIX_SOURCE))
-# define _POSIX_C_SOURCE 1 /* Required for fileno() */
-# define _POSIX_SOURCE 1
-# if defined(__STRICT_ANSI__)
-/* In a strict ISO C mode the headers have already been set up without
- * POSIX, so the definitions above come too late to make <stdio.h>
- * declare fileno().  Declare it here instead of changing what the user's
- * code can see.
- */
-#  include <stdio.h>
+#if defined(__STRICT_ANSI__) && !(defined(_POSIX_C_SOURCE) || \
+    defined(_XOPEN_SOURCE) || defined(_POSIX_SOURCE))
+# include <stdio.h>
 extern int fileno(FILE *);
-# endif
 #endif
 #include <stdio.h>
 #include <string.h>
@@ -162,15 +147,11 @@ typedef unsigned long int flex_uint32_t;
  * but we do it the disgusting crufty way forced on us by the ()-less
  * definition of BEGIN.
  */
-#define yybegin(s) (yy_start) = 1 + 2 * (s)
-/* Legacy interface */
 #define BEGIN (yy_start) = 1 + 2 *
 /* Translate the current start state into a value that can be later handed
  * to BEGIN to return to the state.  The YYSTATE alias is for lex
  * compatibility.
  */
-#define yystart() (((yy_start) - 1) / 2)
-/* Legacy interfaces */
 #define YY_START (((yy_start) - 1) / 2)
 #define YYSTATE YY_START
 /* Action number for EOF rule of a given start state. */
@@ -185,9 +166,24 @@ typedef unsigned long int flex_uint32_t;
 #define YY_STATE_BUF_EXTRA_SPACE 3
 #define YY_STATE_BUF_SIZE   (YY_BUF_SIZE + YY_STATE_BUF_EXTRA_SPACE)
 
+/* A C scanner compiled as C++ must not define the same struct tag as a
+ * C++ scanner in the same program, so it gets its own. Compiled as C,
+ * it keeps the tag that programs which declare YY_BUFFER_STATE
+ * themselves already use.
+ */
+#ifndef YY_C_BUFFER_STATE_TAG
+#ifdef __cplusplus
+#define YY_C_BUFFER_STATE_TAG yy_c_buffer_state
+#else
+#define YY_C_BUFFER_STATE_TAG yy_buffer_state
+#endif
+#endif
+
 #ifndef YY_TYPEDEF_YYBUFFER
 #define YY_TYPEDEF_YYBUFFER
-typedef struct yy_buffer_state *yybuffer;
+
+typedef struct YY_C_BUFFER_STATE_TAG *yybuffer;
+
 #endif
 
 /* Legacy interface. A program that declares YY_BUFFER_STATE itself
@@ -196,7 +192,9 @@ typedef struct yy_buffer_state *yybuffer;
  */
 #ifndef YY_TYPEDEF_YY_BUFFER_STATE
 #define YY_TYPEDEF_YY_BUFFER_STATE
-typedef struct yy_buffer_state *YY_BUFFER_STATE;
+
+typedef struct YY_C_BUFFER_STATE_TAG *YY_BUFFER_STATE;
+
 #endif
 
 #ifndef YY_TYPEDEF_YY_SIZE_T
@@ -222,19 +220,24 @@ extern FILE *yyin, *yyout;
 		/* Undo effects of setting up yytext. */ \
         int yyless_macro_arg = (n); \
         YY_LESS_LINENO(yyless_macro_arg);\
-		*yy_cp = (yy_hold_char); \
+		*(yy_hold_ptr) = (yy_hold_char); \
 		YY_RESTORE_YY_MORE_OFFSET \
+		/* input() can move or reallocate the buffer, so yy_bp may be stale. */ \
+		yy_bp = (yytext_ptr) + YY_MORE_ADJ; \
 		(yy_c_buf_p) = yy_cp = yy_bp + yyless_macro_arg - YY_MORE_ADJ; \
 		YY_DO_BEFORE_ACTION; /* set up yytext again */ \
+		YY_CURRENT_BUFFER_LVALUE->yy_at_bol = ( yyleng > 0 ) ? \
+			(yytext[yyleng - 1] == '\n') : \
+			YY_CURRENT_BUFFER_LVALUE->yy_at_bol_before_match; \
 		} \
 	while ( 0 )
-#define yyunput(c) yyunput_r( c, (yytext_ptr)  )
-/* Legacy interface */
-#define unput(c) yyunput_r( c, (yytext_ptr)  )
+/* Push a character back onto the input. In an action, flex also reads yyunput(c) as this. */
+#define unput(c) yyunput( c, (yytext_ptr)  )
 
-#ifndef YY_STRUCT_YY_BUFFER_STATE
-#define YY_STRUCT_YY_BUFFER_STATE
-struct yy_buffer_state
+#ifndef YY_STRUCT_YY_C_BUFFER_STATE
+#define YY_STRUCT_YY_C_BUFFER_STATE
+struct YY_C_BUFFER_STATE_TAG
+
 	{
 
 	FILE *yy_input_file;
@@ -270,6 +273,11 @@ struct yy_buffer_state
 	 * not.
 	 */
 	int yy_at_bol;
+
+	/* The value of yy_at_bol when the current match began, so that
+	 * yyless(0) can give the text back and restore it.
+	 */
+	int yy_at_bol_before_match;
 
 	int yy_bs_lineno; /**< The line count. */
 	int yy_bs_column; /**< The column count. */
@@ -319,8 +327,11 @@ static yybuffer * yy_buffer_stack = NULL; /**< Stack as an array. */
  */
 #define YY_CURRENT_BUFFER_LVALUE (yy_buffer_stack)[(yy_buffer_stack_top)]
 
-/* yy_hold_char holds the character lost when yytext is formed. */
+/* yy_hold_char holds the character lost when yytext is formed, and
+ * yy_hold_ptr is where it was lost: the end of the token. yy_c_buf_p is
+ * where scanning continues, which is later when yyinput() has read ahead. */
 static char yy_hold_char;
+static char *yy_hold_ptr;
 static int yy_n_chars;		/* number of characters read into yy_ch_buf */
 int yyleng;
 
@@ -365,17 +376,6 @@ void yyfree ( void *  );
 	} \
 	YY_CURRENT_BUFFER_LVALUE->yy_is_interactive = is_interactive; \
 }
-#define yysetbol(at_bol) \
-	{ \
-	if ( yy_current_buffer() == NULL ) { \
-		yyensure_buffer_stack ();	\
-		YY_CURRENT_BUFFER_LVALUE =    \
-            yy_create_buffer( yyin, YY_BUF_SIZE ); \
-	} \
-	YY_CURRENT_BUFFER_LVALUE->yy_at_bol = at_bol; \
-}
-#define yyatbol() (YY_CURRENT_BUFFER_LVALUE->yy_at_bol)
-/* Legacy interface */
 #define YY_AT_BOL() (YY_CURRENT_BUFFER_LVALUE->yy_at_bol)
 #define yy_set_bol(at_bol) \
 	{ \
@@ -409,6 +409,31 @@ extern char *yytext;
 #endif
 #define yytext_ptr yytext
 
+/* These come before the user's first section, as in flex 2.6.4, so that a
+ * program can use them there. */
+/*
+ * Amount of stuff to slurp up with each read.
+ * We assume the stdio library has already
+ * chosen a fit size foe whatever platform
+ * we're running on.  Some freestanding environments
+ * have no BUFSIZ, so fall back to a fixed size there.
+ */
+#ifndef YY_READ_BUF_SIZE
+#ifdef BUFSIZ
+#define YY_READ_BUF_SIZE BUFSIZ
+#else
+#define YY_READ_BUF_SIZE 8192
+#endif
+#endif
+
+/* Size of default input buffer. We want to be able to fit two
+ * OS-level reads, but efficiency gains as the buffer size
+ * increases fall off after that
+ */
+#ifndef YY_BUF_SIZE
+#define YY_BUF_SIZE	(2 * YY_READ_BUF_SIZE)
+#endif
+
 /* %% [1.5] DFA */
 /* START of m4 controls */
 /* M4_MODE_NO_NULTRANS */
@@ -417,10 +442,10 @@ extern char *yytext;
 /* END of m4 controls */
 
 /* START of Flex-generated definitions */
-#define YY_NUM_RULES 20
-#define YY_END_OF_BUFFER 21
-#define YY_JAMBASE 138
-#define YY_JAMSTATE 56
+#define YY_NUM_RULES 21
+#define YY_END_OF_BUFFER 22
+#define YY_JAMBASE 156
+#define YY_JAMSTATE 63
 #define YY_NUL_EC 1
 #define YY_OFFSET_TYPE flex_int16_t
 /* END of Flex-generated definitions */
@@ -429,6 +454,12 @@ static yy_state_type yy_get_previous_state ( void );
 static yy_state_type yy_try_NUL_trans ( yy_state_type current_state  );
 static int yy_get_next_buffer ( void );
 static void yynoreturn yypanic ( const char* msg  );
+
+/* The name flex 2.6.4 gave yypanic(), which programs call themselves,
+ * even in their own first section, so it is defined before that. */
+#ifndef yy_fatal_error
+#define yy_fatal_error yypanic
+#endif
 
 struct yy_trans_info
 	{
@@ -449,11 +480,13 @@ struct yy_trans_info
  */
 #define YY_DO_BEFORE_ACTION \
 	do { \
+	 \
 	(yytext_ptr) = yy_bp; \
 	 \
 	yyleng = (int) (yy_cp - yy_bp); \
 	 \
 	(yy_hold_char) = *yy_cp; \
+	(yy_hold_ptr) = yy_cp; \
 	*yy_cp = '\0'; \
  \
 	(yy_c_buf_p) = yy_cp; \
@@ -468,24 +501,25 @@ int yy_flex_debug = 0;
 
 /* %% [2.0] data tables for the DFA are inserted here */
 
-/* footprint: 8759 bytes */
-/* tblend: 176 */
-/* numecs: 38 */
-/* num_rules: 20 */
-/* lastdfa: 55 */
+/* footprint: 9801 bytes */
+/* tblend: 196 */
+/* numecs: 40 */
+/* num_rules: 21 */
+/* lastdfa: 62 */
 
 /* m4 controls begin */
 /* M4_MODE_HAS_BACKING_UP */
 /* M4_MODE_NEED_YY_CP */
 /* m4 controls end */
 
-static const flex_int16_t yy_accept[57] = { 0,
-       18,   18,   21,   19,   18,   18,   19,   11,   11,   10,
-       13,   11,   12,    9,    9,    9,    9,    9,    9,    9,
-       18,   17,    1,   10,   10,   15,   16,   14,    9,    9,
-        9,    9,    9,    9,    2,    9,    1,   10,    9,    9,
-        7,    9,    9,    6,    9,    9,    9,    9,    9,    8,
-        9,    3,    9,    4,    5,    0
+static const flex_int16_t yy_accept[64] = { 0,
+       18,   18,   22,   20,   18,   18,   20,   20,   11,   11,
+       10,   13,   11,   12,    9,    9,    9,    9,    9,    9,
+        9,   18,   17,    0,   19,    0,    1,   10,   10,   15,
+       16,   14,    9,    9,    9,    9,    9,    9,    2,    9,
+        0,   19,    0,    1,   10,    9,    9,    7,    9,    9,
+        6,    9,    9,    9,    9,    9,    8,    9,    3,    9,
+        4,    5,    0
 };
 
 /* Character equivalence-class mapping */
@@ -493,17 +527,17 @@ static const YY_CHAR yy_ec[256] = { 0,
         1,    1,    1,    1,    1,    1,    1,    1,    2,    3,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
-        1,    2,    4,    1,    1,    1,    1,    1,    1,    5,
-        5,    5,    5,    1,    5,    6,    7,    8,    8,    8,
-        8,    8,    8,    8,    8,    8,    8,    1,    5,    9,
-       10,   11,    1,    1,   12,   13,   14,   13,   15,   16,
-       13,   13,   17,   13,   13,   18,   13,   19,   20,   21,
-       13,   22,   23,   24,   13,   25,   13,   13,   13,   13,
-        1,    1,    1,    5,    1,    1,   26,   13,   27,   13,
+        1,    2,    4,    5,    1,    1,    1,    1,    1,    6,
+        6,    6,    6,    1,    6,    7,    8,    9,    9,    9,
+        9,    9,    9,    9,    9,    9,    9,    1,    6,   10,
+       11,   12,    1,    1,   13,   14,   15,   14,   16,   17,
+       14,   14,   18,   14,   14,   19,   14,   20,   21,   22,
+       14,   23,   24,   25,   14,   26,   14,   14,   14,   14,
+        1,   27,    1,    6,    1,    1,   28,   14,   29,   14,
 
-       28,   29,   13,   13,   30,   13,   13,   31,   13,   32,
-       33,   34,   13,   35,   36,   37,   13,   38,   13,   13,
-       13,   13,    5,    1,    5,    1,    1,    1,    1,    1,
+       30,   31,   14,   14,   32,   14,   14,   33,   14,   34,
+       35,   36,   14,   37,   38,   39,   14,   40,   14,   14,
+       14,   14,    6,    1,    6,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
@@ -521,78 +555,86 @@ static const YY_CHAR yy_ec[256] = { 0,
 };
 
 /* Character meta-equivalence-class mappings */
-static const YY_CHAR yy_meta[39] = { 0,
-        1,    1,    2,    1,    1,    1,    1,    3,    1,    1,
-        1,    3,    3,    3,    3,    3,    3,    3,    3,    3,
-        3,    3,    3,    3,    3,    3,    3,    3,    3,    3,
-        3,    3,    3,    3,    3,    3,    3,    3
+static const YY_CHAR yy_meta[41] = { 0,
+        1,    1,    2,    1,    1,    1,    1,    1,    3,    1,
+        1,    1,    3,    3,    3,    3,    3,    3,    3,    3,
+        3,    3,    3,    3,    3,    3,    1,    3,    3,    3,
+        3,    3,    3,    3,    3,    3,    3,    3,    3,    3
 };
 
-static const flex_int16_t yy_base[59] = { 0,
-        0,    0,  136,  138,   37,   39,  123,  138,  124,   37,
-      120,  119,  117,  118,   36,   38,   39,   40,   42,   41,
-       49,  138,    0,  117,   54,  138,  138,  138,  115,  112,
-       65,   55,   53,   57,   66,   58,    0,  109,   73,   74,
-      108,   68,   89,  105,   79,   81,   95,   91,   96,  104,
-       94,   98,  102,   76,   56,  138,   51,  134
+static const flex_int16_t yy_base[68] = { 0,
+        0,    0,  154,  156,   39,   41,  140,   40,  156,  140,
+       39,  134,  132,  131,  130,   38,   40,   41,   42,   44,
+       43,   52,  156,   52,  156,   58,    0,  127,   57,  156,
+      156,  156,  126,  125,   68,   59,   56,   60,   69,   61,
+       81,   82,   83,    0,  124,   81,   92,  122,   83,   93,
+      121,   84,   98,  102,  103,  106,  119,  110,  113,  116,
+      108,  107,  156,  146,   88,  149,  152
 };
 
-static const flex_int16_t yy_def[59] = { 0,
-       56,    1,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   57,   57,   57,   57,   57,   57,   57,
-       56,   56,   58,   56,   56,   56,   56,   56,   56,   57,
-       57,   57,   57,   57,   57,   57,   58,   56,   57,   57,
-       57,   57,   57,   57,   57,   57,   57,   57,   57,   57,
-       57,   57,   57,   57,   57,    0,   56,   56
+static const flex_int16_t yy_def[68] = { 0,
+       63,    1,   63,   63,   63,   63,   63,   64,   63,   63,
+       63,   63,   63,   63,   65,   65,   65,   65,   65,   65,
+       65,   63,   63,   64,   63,   66,   67,   63,   63,   63,
+       63,   63,   63,   65,   65,   65,   65,   65,   65,   65,
+       64,   64,   66,   67,   63,   65,   65,   65,   65,   65,
+       65,   65,   65,   65,   65,   65,   65,   65,   65,   65,
+       65,   65,    0,   63,   63,   63,   63
 };
 
-static const flex_int16_t yy_nxt[177] = { 0,
-        4,    5,    6,    7,    8,    4,    9,   10,   11,   12,
-       13,   14,   14,   14,   15,   16,   17,   14,   14,   14,
-       14,   18,   19,   14,   20,   14,   14,   15,   16,   17,
-       14,   14,   14,   14,   18,   19,   14,   20,   21,   21,
-       21,   21,   24,   29,   25,   29,   29,   29,   29,   29,
-       21,   21,   36,   30,   34,   32,   35,   33,   31,   24,
-       29,   25,   29,   29,   29,   29,   36,   34,   32,   35,
-       33,   31,   29,   29,   40,   29,   41,   42,   39,   44,
-       29,   29,   47,   29,   43,   46,   29,   40,   29,   41,
-       42,   39,   44,   49,   45,   47,   29,   43,   29,   46,
+static const flex_int16_t yy_nxt[197] = { 0,
+        4,    5,    6,    7,    8,    9,    4,   10,   11,   12,
+       13,   14,   15,   15,   15,   16,   17,   18,   15,   15,
+       15,   15,   19,   20,   15,   21,    4,   15,   15,   16,
+       17,   18,   15,   15,   15,   15,   19,   20,   15,   21,
+       22,   22,   22,   22,   25,   28,   33,   29,   33,   33,
+       33,   33,   33,   22,   22,   40,   25,   38,   36,   39,
+       37,   35,   42,   28,   33,   29,   26,   33,   33,   33,
+       40,   38,   36,   39,   37,   35,   33,   33,   26,   47,
+       48,   49,   46,   51,   43,   25,   25,   42,   50,   33,
+       34,   33,   33,   47,   48,   49,   46,   51,   54,   56,
 
-       48,   29,   29,   29,   50,   29,   49,   45,   54,   29,
-       52,   29,   29,   55,   48,   29,   38,   50,   51,   29,
-       53,   54,   29,   52,   38,   29,   28,   55,   27,   26,
-       23,   51,   22,   53,   37,   56,   37,    3,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56
+       33,   33,   50,   52,   53,   55,   33,   26,   26,   43,
+       33,   33,   54,   56,   33,   33,   33,   52,   33,   53,
+       55,   33,   57,   59,   33,   61,   58,   33,   62,   33,
+       33,   60,   45,   33,   33,   45,   57,   59,   33,   61,
+       58,   32,   31,   62,   30,   60,   24,   27,   24,   41,
+       23,   41,   44,   63,   44,    3,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63
+
 };
 
-static const flex_int16_t yy_chk[177] = { 0,
+static const flex_int16_t yy_chk[197] = { 0,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
         1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
-        1,    1,    1,    1,    1,    1,    1,    1,    5,    5,
-        6,    6,   10,   15,   10,   16,   17,   18,   20,   19,
-       21,   21,   20,   57,   18,   16,   19,   17,   15,   25,
-       33,   25,   32,   55,   34,   36,   20,   18,   16,   19,
-       17,   15,   31,   35,   32,   42,   33,   34,   31,   36,
-       39,   40,   42,   54,   35,   40,   45,   32,   46,   33,
-       34,   31,   36,   45,   39,   42,   43,   35,   48,   40,
+        1,    1,    1,    1,    1,    1,    1,    1,    1,    1,
+        5,    5,    6,    6,    8,   11,   16,   11,   17,   18,
+       19,   21,   20,   22,   22,   21,   24,   19,   17,   20,
+       18,   16,   26,   29,   37,   29,    8,   36,   38,   40,
+       21,   19,   17,   20,   18,   16,   35,   39,   24,   36,
+       37,   38,   35,   40,   26,   41,   42,   43,   39,   46,
+       65,   49,   52,   36,   37,   38,   35,   40,   49,   52,
 
-       43,   51,   47,   49,   46,   52,   45,   39,   51,   53,
-       48,   50,   44,   53,   43,   41,   38,   46,   47,   30,
-       49,   51,   29,   48,   24,   14,   13,   53,   12,   11,
-        9,   47,    7,   49,   58,    3,   58,   56,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56,   56,   56,   56,   56,
-       56,   56,   56,   56,   56,   56
+       47,   50,   39,   46,   47,   50,   53,   41,   42,   43,
+       54,   55,   49,   52,   56,   62,   61,   46,   58,   47,
+       50,   59,   53,   55,   60,   58,   54,   57,   60,   51,
+       48,   56,   45,   34,   33,   28,   53,   55,   15,   58,
+       54,   14,   13,   60,   12,   56,   64,   10,   64,   66,
+        7,   66,   67,    3,   67,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63,   63,   63,   63,   63,
+       63,   63,   63,   63,   63,   63
+
 };
 
-/* Definitions for backing up.  We don't need them if yyreject()
- * is being used because then we use an alternative backing-up
- * technique instead.
+/* Definitions for backing up.  We don't need them if the scanner
+ * never backs up, or if yyreject() is being used because then we
+ * use an alternative backing-up technique instead.
  */
 static yy_state_type yy_last_accepting_state;
 static char *yy_last_accepting_cpos;
@@ -600,7 +642,6 @@ static char *yy_last_accepting_cpos;
 /* The intent behind this definition is that it'll catch
  * any uses of yyreject() which flex missed.
  */
-#define yyreject() reject_used_but_not_detected
 #define REJECT reject_used_but_not_detected
 
 #define yymore() yymore_used_but_not_detected
@@ -613,8 +654,8 @@ char *yytext;
 #line 1 "lexico.l"
 #line 2 "lexico.l"
 
-#line 617 "lex.yy.c"
-#line 618 "lex.yy.c"
+#line 658 "lex.yy.c"
+#line 659 "lex.yy.c"
 
 #define INITIAL 0
 
@@ -683,7 +724,7 @@ extern int yywrap ( void );
 
 #ifndef YY_NO_YYUNPUT
     
-    static void yyunput_r ( int c, char *buf_ptr  );
+    static void yyunput ( int c, char *buf_ptr  );
     
 #endif
 
@@ -697,53 +738,28 @@ static int yy_flex_strlen ( const char * );
 
 #ifndef YY_NO_YYINPUT
 
+/* As in flex 2.6.4, a C compiler sees this function as input() and a C++
+ * compiler sees it as yyinput(). Programs declare yyinput themselves, so
+ * the name is not defined for C. flex reads yyinput() in a rule's action
+ * as YY_CALL_INPUT(), which names whichever one exists. */
+#ifdef __cplusplus
 static int yyinput ( void );
-#ifndef __cplusplus
-#define input yyinput
-#endif
-
-#endif
-
-/*
- * Amount of stuff to slurp up with each read.
- * We assume the stdio library has already
- * chosen a fit size foe whatever platform
- * we're running on.  Some freestanding environments
- * have no BUFSIZ, so fall back to a fixed size there.
- */
-#ifndef YY_READ_BUF_SIZE
-#ifdef BUFSIZ
-#define YY_READ_BUF_SIZE BUFSIZ
+#define YY_CALL_INPUT yyinput
 #else
-#define YY_READ_BUF_SIZE 8192
-#endif
+static int input ( void );
+#define YY_CALL_INPUT input
 #endif
 
-/* Size of default input buffer. We want to be able to fit two
- * OS-level reads, but efficiency gains as the buffer size
- * increases fall off after that
- */
-#ifndef YY_BUF_SIZE
-#define YY_BUF_SIZE	(2 * YY_READ_BUF_SIZE)
 #endif
 
 /* Copy whatever the last rule matched to the standard output. */
-#ifndef yyecho
-#ifdef ECHO
-/* Legacy interface: a user-defined ECHO replaces the default action. */
-#define yyecho() ECHO
-#else
+#ifndef ECHO
 
 /* This used to be an fputs(), but since the string might contain NUL's,
  * we now use fwrite().
  */
-#define yyecho() do { if (fwrite( yytext, (size_t) yyleng, 1, yyout )) {} } while (0)
+#define ECHO do { if (fwrite( yytext, (size_t) yyleng, 1, yyout )) {} } while (0)
 
-#endif
-#endif
-/* Legacy interface */
-#ifndef ECHO
-#define ECHO yyecho()
 #endif
 
 #ifndef YY_EXIT_FAILURE
@@ -839,6 +855,12 @@ extern int yylex (void);
 #define YY_USER_ACTION
 #endif
 
+/* Code executed at the end of each rule. A program can define it, as with
+ * flex 2.6.4. The post-action option replaces it. */
+#ifndef YY_BREAK
+#define YY_BREAK /*LINTED*/break;
+#endif
+
 #define YY_RULE_SETUP \
 		YY_USER_ACTION
 
@@ -881,17 +903,18 @@ YY_DECL {
 	/* open scope of user declarationns */
 	{
 /* %% [4.0] user's declarations go here */
-#line 15 "lexico.l"
+#line 16 "lexico.l"
 
 
-#line 888 "lex.yy.c"
+#line 910 "lex.yy.c"
 
 		while ( /*CONSTCOND*/1 ) {		/* loops until end-of-file is reached */
 
+			/* Support of yytext. The character was taken from the end
+			 * of the last token, which is behind yy_c_buf_p when
+			 * yyinput() has read characters since. */
+			*(yy_hold_ptr) = (yy_hold_char);
 			yy_cp = (yy_c_buf_p);
-
-			/* Support of yytext. */
-			*yy_cp = (yy_hold_char);
 
 			/* yy_bp points to the position in yy_ch_buf of the start of
 			 * the current run.
@@ -978,138 +1001,166 @@ YY_DECL {
 	case 1:
 YY_RULE_SETUP
 
-#line 17 "lexico.l"
+#line 18 "lexico.l"
 {;}
-	/*LINTED*/break;
+#line 1007 "lex.yy.c"
+	YY_BREAK
 	case 2:
 YY_RULE_SETUP
 
-#line 19 "lexico.l"
+#line 20 "lexico.l"
 {return IF;}
-	/*LINTED*/break;
+#line 1014 "lex.yy.c"
+	YY_BREAK
 	case 3:
 YY_RULE_SETUP
 
-#line 20 "lexico.l"
+#line 21 "lexico.l"
 {return ELSE;}
-	/*LINTED*/break;
+#line 1021 "lex.yy.c"
+	YY_BREAK
 	case 4:
 YY_RULE_SETUP
 
-#line 21 "lexico.l"
+#line 22 "lexico.l"
 {return WHILE;}
-	/*LINTED*/break;
+#line 1028 "lex.yy.c"
+	YY_BREAK
 	case 5:
 YY_RULE_SETUP
 
-#line 22 "lexico.l"
+#line 23 "lexico.l"
 {return PRINT;}
-	/*LINTED*/break;
+#line 1035 "lex.yy.c"
+	YY_BREAK
 	case 6:
 YY_RULE_SETUP
 
-#line 23 "lexico.l"
+#line 24 "lexico.l"
 {return DECL;}
-	/*LINTED*/break;
+#line 1042 "lex.yy.c"
+	YY_BREAK
 	case 7:
 YY_RULE_SETUP
 
-#line 25 "lexico.l"
+#line 26 "lexico.l"
 {
     return TIPO_INT;
 }
-	/*LINTED*/break;
+#line 1051 "lex.yy.c"
+	YY_BREAK
 	case 8:
 YY_RULE_SETUP
 
-#line 29 "lexico.l"
+#line 30 "lexico.l"
 {
     return TIPO_FLOAT;
 }
-	/*LINTED*/break;
+#line 1060 "lex.yy.c"
+	YY_BREAK
 	case 9:
 YY_RULE_SETUP
 
-#line 33 "lexico.l"
+#line 34 "lexico.l"
 {
 	strcpy(yylval.str,yytext);
 	return VARS;
 	}
-	/*LINTED*/break;
+#line 1070 "lex.yy.c"
+	YY_BREAK
 	case 10:
 YY_RULE_SETUP
 
-#line 38 "lexico.l"
+#line 39 "lexico.l"
 {
 	yylval.real = atof(yytext);
 	return NUM;
 	}
-	/*LINTED*/break;
+#line 1080 "lex.yy.c"
+	YY_BREAK
 	case 11:
 YY_RULE_SETUP
 
-#line 43 "lexico.l"
+#line 44 "lexico.l"
 {return *yytext;
 			}
-	/*LINTED*/break;
+#line 1088 "lex.yy.c"
+	YY_BREAK
 	case 12:
 YY_RULE_SETUP
 
-#line 46 "lexico.l"
+#line 47 "lexico.l"
 {yylval.op_log = 1; return CMP; }
-	/*LINTED*/break;
+#line 1095 "lex.yy.c"
+	YY_BREAK
 	case 13:
 YY_RULE_SETUP
 
-#line 47 "lexico.l"
+#line 48 "lexico.l"
 {yylval.op_log = 2; return CMP; }
-	/*LINTED*/break;
+#line 1102 "lex.yy.c"
+	YY_BREAK
 	case 14:
 YY_RULE_SETUP
 
-#line 48 "lexico.l"
+#line 49 "lexico.l"
 {yylval.op_log = 3; return CMP; }
-	/*LINTED*/break;
+#line 1109 "lex.yy.c"
+	YY_BREAK
 	case 15:
 YY_RULE_SETUP
 
-#line 49 "lexico.l"
+#line 50 "lexico.l"
 {yylval.op_log = 4; return CMP; }
-	/*LINTED*/break;
+#line 1116 "lex.yy.c"
+	YY_BREAK
 	case 16:
 YY_RULE_SETUP
 
-#line 50 "lexico.l"
+#line 51 "lexico.l"
 {yylval.op_log = 5; return CMP; }
-	/*LINTED*/break;
+#line 1123 "lex.yy.c"
+	YY_BREAK
 	case 17:
 YY_RULE_SETUP
 
-#line 51 "lexico.l"
+#line 52 "lexico.l"
 {yylval.op_log = 6; return CMP; }
-	/*LINTED*/break;
+#line 1130 "lex.yy.c"
+	YY_BREAK
 	case 18:
 /* rule 18 can match eol */
 YY_RULE_SETUP
 
-#line 53 "lexico.l"
+#line 54 "lexico.l"
 {;}
-	/*LINTED*/break;
+#line 1138 "lex.yy.c"
+	YY_BREAK
 	case 19:
 YY_RULE_SETUP
 
-#line 54 "lexico.l"
-{printf("(%s) Não reconhecido\n",yytext);}
-	/*LINTED*/break;
+#line 56 "lexico.l"
+{
+    strcpy(yylval.str, yytext + 1);
+    yylval.str[strlen(yylval.str) - 1] = '\0';
+    return TEXTO;
+}
+#line 1149 "lex.yy.c"
+	YY_BREAK
 	case 20:
-/* rule 20 can match eol */
 YY_RULE_SETUP
 
-#line 55 "lexico.l"
-yyecho();
-	/*LINTED*/break;
-#line 1112 "lex.yy.c"
-#line 1113 "lex.yy.c"
+#line 62 "lexico.l"
+{printf("(%s) Não reconhecido\n",yytext);}
+#line 1156 "lex.yy.c"
+	YY_BREAK
+	case 21:
+/* rule 21 can match eol */
+YY_RULE_SETUP
+
+ECHO;
+	YY_BREAK
+#line 1164 "lex.yy.c"
 	case YY_STATE_EOF(INITIAL):
 		yyterminate();
 
@@ -1198,7 +1249,7 @@ yyecho();
 							 */
 							(yy_c_buf_p) = (yytext_ptr) + YY_MORE_ADJ;
 
-							yy_act = YY_STATE_EOF(yystart());
+							yy_act = YY_STATE_EOF(YY_START);
 							goto do_action;
 						} else {
 							if ( ! (yy_did_buffer_switch_on_eof) ) {
@@ -1481,7 +1532,7 @@ yy_is_jam = (yy_current_state == YY_JAMSTATE);
 }
 
 #ifndef YY_NO_YYUNPUT
-static void yyunput_r (int c, char * yy_bp )
+static void yyunput (int c, char * yy_bp )
 
 {
 	char *yy_cp;
@@ -1489,7 +1540,7 @@ static void yyunput_r (int c, char * yy_bp )
 	yy_cp = (yy_c_buf_p);
 
 	/* undo effects of setting up yytext */
-	*yy_cp = (yy_hold_char);
+	*(yy_hold_ptr) = (yy_hold_char);
 
 	if ( yy_cp < YY_CURRENT_BUFFER_LVALUE->yy_ch_buf + 2 ) {
 		/* need to shift things up to make room */
@@ -1517,18 +1568,29 @@ static void yyunput_r (int c, char * yy_bp )
 
 	(yytext_ptr) = yy_bp;
 	(yy_hold_char) = *yy_cp;
+	(yy_hold_ptr) = yy_cp;
 	(yy_c_buf_p) = yy_cp;
 }
 
 #endif	/* ifndef YY_NO_YYINPUT */
 
 #ifndef YY_NO_YYINPUT
+#ifdef __cplusplus
 int yyinput (void)
+#else
+int input (void)
+#endif
 
 {
 	int c;
+	int hold_offset;
 	
-	*(yy_c_buf_p) = (yy_hold_char);
+	/* Put back the character under the end of yytext, so that every
+	 * character of the input is in place while we read. It is replaced
+	 * by the NUL again before we return: yytext ends where the token
+	 * ends, and no character after it is ever changed. */
+	hold_offset = (int) ((yy_hold_ptr) - (yytext_ptr));
+	*(yy_hold_ptr) = (yy_hold_char);
 
 	if ( *(yy_c_buf_p) == YY_END_OF_BUFFER_CHAR ) {
 		/* yy_c_buf_p now points to the character we want to return.
@@ -1580,10 +1642,19 @@ int yyinput (void)
 				if ( ! (yy_did_buffer_switch_on_eof) ) {
 					YY_NEW_FILE;
 				}
-				return yyinput();
+				return YY_CALL_INPUT();
 
 			case EOB_ACT_CONTINUE_SCAN:
 				(yy_c_buf_p) = (yytext_ptr) + offset;
+				/* unput() can leave the end of yytext in front of
+				 * yytext_ptr, which the refill did not keep, and
+				 * yytext then ends at its start. If yytext ended at
+				 * the old end of the buffer, new input is there now. */
+				if ( hold_offset < 0 ) {
+					hold_offset = 0;
+				}
+				(yy_hold_ptr) = (yytext_ptr) + hold_offset;
+				(yy_hold_char) = *(yy_hold_ptr);
 				break;
 			default:
 				YY_FATAL_ERROR("unexpected return value from yy_get_next_buffer()");
@@ -1592,8 +1663,8 @@ int yyinput (void)
 	}
 
 	c = *(unsigned char *) (yy_c_buf_p);	/* cast for 8-bit char's */
-	*(yy_c_buf_p) = '\0';	/* preserve yytext */
-	(yy_hold_char) = *++(yy_c_buf_p);
+	++(yy_c_buf_p);
+	*(yy_hold_ptr) = '\0';	/* preserve yytext */
 
 	return c;
 }
@@ -1647,7 +1718,7 @@ void yy_switch_to_buffer  (yybuffer  new_buffer )
 	}
 	if ( yy_current_buffer() ) {
 		/* Flush out information for old buffer. */
-		*(yy_c_buf_p) = (yy_hold_char);
+		*(yy_hold_ptr) = (yy_hold_char);
 		YY_CURRENT_BUFFER_LVALUE->yy_buf_pos = (yy_c_buf_p);
 		YY_CURRENT_BUFFER_LVALUE->yy_n_chars = (yy_n_chars);
 	}
@@ -1672,6 +1743,7 @@ static void yy_load_buffer_state  (void)
 	yyin = YY_CURRENT_BUFFER_LVALUE->yy_input_file;
 
 	(yy_hold_char) = *(yy_c_buf_p);
+	(yy_hold_ptr) = (yy_c_buf_p);
 
 }
 
@@ -1687,7 +1759,7 @@ yybuffer yy_create_buffer  (FILE * file, int  size )
 {
 	yybuffer b;
 
-	b = (yybuffer) yyalloc( sizeof( struct yy_buffer_state )  );
+	b = (yybuffer) yyalloc( sizeof( *b )  );
 	if (  b == NULL ) {
 		YY_FATAL_ERROR( "out of dynamic memory in yy_create_buffer()" );
 	}
@@ -1795,6 +1867,7 @@ void yy_flush_buffer (yybuffer  b )
 	b->yy_buf_pos = &b->yy_ch_buf[0];
 
 	b->yy_at_bol = 1;
+	b->yy_at_bol_before_match = 1;
 	b->yy_buffer_status = YY_BUFFER_NEW;
 
 	if ( b == yy_current_buffer() ) {
@@ -1821,7 +1894,7 @@ void yypush_buffer_state (yybuffer new_buffer )
 	/* This block is copied from yy_switch_to_buffer. */
 	if ( yy_current_buffer() != NULL ) {
 		/* Flush out information for old buffer. */
-		*(yy_c_buf_p) = (yy_hold_char);
+		*(yy_hold_ptr) = (yy_hold_char);
 		YY_CURRENT_BUFFER_LVALUE->yy_buf_pos = (yy_c_buf_p);
 		YY_CURRENT_BUFFER_LVALUE->yy_n_chars = (yy_n_chars);
 	}
@@ -1875,14 +1948,14 @@ static void yyensure_buffer_stack (void)
 		 * immediate realloc on the next call.
 		 */
 		num_to_alloc = 1; /* After all that talk, this was set to 1 anyways... */
-		(yy_buffer_stack) = (struct yy_buffer_state**)yyalloc
-								(num_to_alloc * sizeof(struct yy_buffer_state*)
+		(yy_buffer_stack) = (yybuffer *) yyalloc
+								(num_to_alloc * sizeof(yybuffer)
 								);
 		if ( (yy_buffer_stack) == NULL ) {
 			YY_FATAL_ERROR( "out of dynamic memory in yyensure_buffer_stack()" );
 		}
 
-		memset((yy_buffer_stack), 0, num_to_alloc * sizeof(struct yy_buffer_state*));
+		memset((yy_buffer_stack), 0, num_to_alloc * sizeof(yybuffer));
 
 		(yy_buffer_stack_max) = num_to_alloc;
 		(yy_buffer_stack_top) = 0;
@@ -1894,15 +1967,15 @@ static void yyensure_buffer_stack (void)
 		yy_size_t grow_size = 8 /* arbitrary grow size */;
 
 		num_to_alloc = (yy_buffer_stack_max) + grow_size;
-		(yy_buffer_stack) = (struct yy_buffer_state**)yyrealloc
+		(yy_buffer_stack) = (yybuffer *) yyrealloc
 								((yy_buffer_stack),
-								num_to_alloc * sizeof(struct yy_buffer_state*)
+								num_to_alloc * sizeof(yybuffer)
 								);
 		if ((yy_buffer_stack) == NULL) {
 			YY_FATAL_ERROR( "out of dynamic memory in yyensure_buffer_stack()" );
 		}
 		/* zero only the new slots.*/
-		memset((yy_buffer_stack) + (yy_buffer_stack_max), 0, grow_size * sizeof(struct yy_buffer_state*));
+		memset((yy_buffer_stack) + (yy_buffer_stack_max), 0, grow_size * sizeof(yybuffer));
 		(yy_buffer_stack_max) = num_to_alloc;
 	}
 }
@@ -1923,7 +1996,7 @@ yybuffer yy_scan_buffer  (char * base, yy_size_t  size )
 		/* They forgot to leave room for the EOB's. */
 		return NULL;
 	}
-	b = (yybuffer) yyalloc( sizeof( struct yy_buffer_state )  );
+	b = (yybuffer) yyalloc( sizeof( *b )  );
 	if ( b == NULL ) {
 		YY_FATAL_ERROR( "out of dynamic memory in yy_scan_buffer()" );
 	}
@@ -1934,6 +2007,7 @@ yybuffer yy_scan_buffer  (char * base, yy_size_t  size )
 	b->yy_n_chars = b->yy_buf_size;
 	b->yy_is_interactive = 0;
 	b->yy_at_bol = 1;
+	b->yy_at_bol_before_match = 1;
 	b->yy_fill_buffer = 0;
 	b->yy_buffer_status = YY_BUFFER_NEW;
 
@@ -2008,12 +2082,16 @@ yybuffer yy_scan_bytes  (const char * yybytes, int  _yybytes_len ) {
 		int yyless_macro_arg = (n); \
 		YY_LESS_LINENO(yyless_macro_arg);\
  \
-			yytext[yyleng] = (yy_hold_char); \
+			*(yy_hold_ptr) = (yy_hold_char); \
 			(yy_c_buf_p) = yytext + yyless_macro_arg; \
  \
 			(yy_hold_char) = *(yy_c_buf_p); \
+			(yy_hold_ptr) = (yy_c_buf_p); \
 			*(yy_c_buf_p) = '\0'; \
 			yyleng = yyless_macro_arg; \
+			YY_CURRENT_BUFFER_LVALUE->yy_at_bol = ( yyleng > 0 ) ? \
+				(yytext[yyleng - 1] == '\n') : \
+				YY_CURRENT_BUFFER_LVALUE->yy_at_bol_before_match; \
 	} while ( 0 )
 
 /* Accessor  methods (get/set functions) to struct members. */
@@ -2177,5 +2255,5 @@ void yyfree (void * ptr ) {
 			free( (char *) ptr );	/* see yyrealloc() for (char *) cast */
 }
 
-#line 55 "lexico.l"
+#line 63 "lexico.l"
 

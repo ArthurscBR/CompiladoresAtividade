@@ -4,6 +4,7 @@
 
 NUM [0-9]+\.?[0-9]*
 VARS [a-z]+[0-9]*
+TEXTO \"([^\"\n]|\\.)*\"
 IF "SE"
 ELSE "SENAO"
 PRINT "escreva"
@@ -51,5 +52,12 @@ WHILE "repete"
 "!=" {yylval.op_log = 6; return CMP; }
 
 [\ \n\t]*	{;}
+
+{TEXTO} {
+    strcpy(yylval.str, yytext + 1);
+    yylval.str[strlen(yylval.str) - 1] = '\0';
+    return TEXTO;
+}
+
 . {printf("(%s) Não reconhecido\n",yytext);}
 %%

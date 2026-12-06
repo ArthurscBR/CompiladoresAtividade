@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 
-typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE}NodeType;
+typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE, NODE_TEXTO}NodeType;
 
 typedef enum {
     TIPO_INTEIRO,
@@ -28,6 +28,11 @@ typedef struct v_real { /*Estrutura de um número*/
 	int nodetype;
 	float number;
 }ValorReal;
+
+typedef struct valor_texto {
+    int nodetype;
+    char texto[100];
+} ValorTexto;
 
 typedef struct nome_var { /*Estrutura de um nome de variável*/
 	int nodetype;
@@ -96,6 +101,15 @@ Ast * newvalor(float d) {	/*Função de que cria um número (folha)*/
 	return (Ast*)new; /*é necesseário convertar para AST, antes de ser inserido na árvore*/
 }
 
+Ast *newtexto(char texto[100]) {
+    ValorTexto *new = (ValorTexto*) malloc(sizeof(ValorTexto));
+
+    new->nodetype = NODE_TEXTO;
+    strcpy(new->texto, texto);
+
+    return (Ast*)new;
+}
+
 Ast * newvari(int nodetype, char nome[50]) {/*Função de que cria um nó do tipo variável*/
 	NomeVariavel *new = (NomeVariavel*) malloc(sizeof(NomeVariavel));
 	new->nodetype = nodetype;
@@ -152,8 +166,14 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 		case NODE_REAL: return ((ValorReal*)a)->number; break;
         case NODE_SOMA: return eval(a->left) + eval(a->right); break;
         case NODE_MULT: return eval(a->left) * eval(a->right); break;
-		case NODE_IMPRIMIR: v = eval(a->left);		/*Recupera um valor*/
-							printf ("%.2f\n",v); break;  /*imprime o valor*/
+		case NODE_IMPRIMIR:
+						if (a->left->nodetype == NODE_TEXTO) {
+							printf("%s\n", ((ValorTexto*)a->left)->texto);
+						} else {
+							v = eval(a->left);
+							printf("%.2f\n", v);
+						}
+						break;  /*imprime o valor*/
 		case NODE_IF:
 						if (eval(((Flow *)a)->cond) == 1) {	/*executa a condição / teste*/
 							if (((Flow *)a)->tl)		/*Se existir árvore à esquerda*/
@@ -231,6 +251,7 @@ void yyerror (char *s){
 %token <op_log>CMP
 %token <str>VARS
 %token IF ELSE PRINT DECL WHILE TIPO_INT TIPO_FLOAT
+%token TEXTO
 
 %right '='
 %nonassoc CMP
@@ -274,6 +295,7 @@ exp: exp '+' exp {$$ = newast(NODE_SOMA,$1,$3);}
     | exp CMP exp {$$ = newcmp($2,$1,$3);}
     | NUM {$$ = newvalor($1);}
     | VARS {$$ = newvari(NODE_VALOR_VAR,$1);}
+	| TEXTO { $$ = newtexto(yylval.str); }
     ;
 
 list:		stmt{$$ = $1;}
