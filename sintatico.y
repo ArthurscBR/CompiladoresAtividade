@@ -466,10 +466,10 @@ int main(){
     aux = NULL;
     raiz = NULL;
 
-    yyin = fopen("teste.txt", "r");
+	yyin = fopen("teste.arl", "r");
 
     if (yyin == NULL) {
-        printf("Erro ao abrir teste.txt\n");
+        printf("Erro ao abrir teste.arl\n");
         return 1;
     }
 
