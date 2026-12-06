@@ -9,6 +9,7 @@ IF "SE"
 ELSE "SENAO"
 PRINT "escreva"
 DECL "var"
+TIPO_STRING "string"
 TIPO_INT "int"
 TIPO_FLOAT "float"
 WHILE "repete"
@@ -29,6 +30,10 @@ WHILE "repete"
 
 {TIPO_FLOAT} {
     return TIPO_FLOAT;
+}
+
+{TIPO_STRING} {
+    return TIPO_STRING;
 }
 
 {VARS} {

@@ -65,3 +65,9 @@ escreva(b)
 escreva("Ola, mundo!")
 escreva("Minha primeira string!")
 escreva(10 + 20)
+
+string nome
+
+nome = "Arthur"
+
+escreva(nome)

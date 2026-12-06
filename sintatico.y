@@ -8,7 +8,8 @@ typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, N
 
 typedef enum {
     TIPO_INTEIRO,
-    TIPO_REAL
+    TIPO_REAL,
+	TIPO_TEXTO
 } TipoVariavel;
 
 typedef struct ast { /*Estrutura de um nó*/
@@ -20,6 +21,7 @@ typedef struct ast { /*Estrutura de um nó*/
 typedef struct vars { //estrutura de uma variável
     char name[50];
     float valor;
+	char texto[100];
     TipoVariavel tipo;
     struct vars * prox;
 } VARI;
@@ -67,6 +69,7 @@ VARI *ins(VARI *l, char n[], TipoVariavel tipo) {
 
     strcpy(new->name, n);
     new->valor = 0;
+	new->texto[0] = '\0';
     new->tipo = tipo;
 
     new->prox = l;
@@ -167,13 +170,32 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
         case NODE_SOMA: return eval(a->left) + eval(a->right); break;
         case NODE_MULT: return eval(a->left) * eval(a->right); break;
 		case NODE_IMPRIMIR:
-						if (a->left->nodetype == NODE_TEXTO) {
-							printf("%s\n", ((ValorTexto*)a->left)->texto);
-						} else {
-							v = eval(a->left);
-							printf("%.2f\n", v);
-						}
-						break;  /*imprime o valor*/
+
+			if (a->left->nodetype == NODE_TEXTO) {
+				printf("%s\n", ((ValorTexto*)a->left)->texto);
+			}
+
+			else if (a->left->nodetype == NODE_VALOR_VAR) {
+				aux = procurar_var(l1, ((NomeVariavel*)a->left)->var);
+
+				if (aux == NULL) {
+					printf("Erro: variável não declarada\n");
+					break;
+				}
+
+				if (aux->tipo == TIPO_TEXTO) {
+					printf("%s\n", aux->texto);
+				} else {
+					printf("%.2f\n", eval(a->left));
+				}
+			}
+
+			else {
+				v = eval(a->left);
+				printf("%.2f\n", v);
+			}
+
+			break;
 		case NODE_IF:
 						if (eval(((Flow *)a)->cond) == 1) {	/*executa a condição / teste*/
 							if (((Flow *)a)->tl)		/*Se existir árvore à esquerda*/
@@ -217,10 +239,21 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 
 						break;
 		}
-		case NODE_ATRIB:	v = eval(((Atrib *)a)->v); /*Recupera o valor*/
-							aux = procurar_var(l1,((Atrib *)a)->s);
-							aux->valor = v;
-							break;
+		case NODE_ATRIB:
+								aux = procurar_var(l1, ((Atrib *)a)->s);
+
+								if (aux == NULL) {
+									printf("Erro: variável não declarada\n");
+									break;
+								}
+
+								if (((Atrib *)a)->v->nodetype == NODE_TEXTO) {
+									strcpy(aux->texto, ((ValorTexto*)((Atrib *)a)->v)->texto);
+								} else {
+									aux->valor = eval(((Atrib *)a)->v);
+								}
+
+								break;
 		case NODE_VALOR_VAR:	aux = procurar_var(l1,((NomeVariavel *)a)->var);
 								v = aux->valor;
 								break;
@@ -250,7 +283,7 @@ void yyerror (char *s){
 %token <real>NUM
 %token <op_log>CMP
 %token <str>VARS
-%token IF ELSE PRINT DECL WHILE TIPO_INT TIPO_FLOAT
+%token IF ELSE PRINT DECL WHILE TIPO_INT TIPO_FLOAT TIPO_STRING
 %token TEXTO
 
 %right '='
@@ -285,6 +318,7 @@ stmt:	DECL VARS {$$ = newdecl(TIPO_REAL, $2);}
 	|	IF '(' exp ')' '{' list '}' ELSE '{' list '}' {$$ = newflow(NODE_IF_ELSE, $3, $6, $10);}
 	|   WHILE '(' exp ')' '{' list '}' {$$ = newflow(NODE_WHILE, $3, $6, NULL);}
 	| 	PRINT '(' exp ')' {$$ = newast(NODE_IMPRIMIR,$3,NULL);}
+	|   TIPO_STRING VARS {$$ = newdecl(TIPO_TEXTO, $2);}
 	;
 
 exp: exp '+' exp {$$ = newast(NODE_SOMA,$1,$3);}
