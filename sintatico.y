@@ -3,8 +3,9 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#define MAX_ARRAY 100
 
-typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE, NODE_TEXTO}NodeType;
+typedef enum {NODE_REAL, NODE_SOMA, NODE_SUB, NODE_DIV, NODE_MULT, NODE_MAIOR, NODE_MENOR, NODE_IGUAL, NODE_DIF, NODE_MAIORQ, NODE_MENORQ, NODE_PRINT, NODE_ATRIB, NODE_BLOCO, NODE_IF, NODE_IMPRIMIR, NODE_VAR, NODE_VALOR_VAR, NODE_IF_ELSE, NODE_WHILE, NODE_TEXTO, NODE_LER, NODE_ARRAY_ATRIB, NODE_ARRAY_VALOR}NodeType;
 
 typedef enum {
     TIPO_INTEIRO,
@@ -18,10 +19,13 @@ typedef struct ast { /*Estrutura de um nó*/
 	struct ast *right;
 }Ast; 
 
-typedef struct vars { //estrutura de uma variável
+typedef struct vars {
     char name[50];
     float valor;
-	char texto[100];
+    char texto[100];
+    float valores[MAX_ARRAY];
+    int tamanho;
+    int eh_array;
     TipoVariavel tipo;
     struct vars * prox;
 } VARI;
@@ -45,6 +49,7 @@ typedef struct declaracao {
     int nodetype;
     char nome[50];
     TipoVariavel tipo;
+	int tamanho;
 } Declaracao;
 
 typedef struct atrib { /*Estrutura para um nó de atribuição. Para atrubior o valor de v em s*/
@@ -52,6 +57,19 @@ typedef struct atrib { /*Estrutura para um nó de atribuição. Para atrubior o 
 	char s[50];
 	Ast *v;
 }Atrib;
+
+typedef struct array_atrib {
+    int nodetype;
+    char nome[50];
+    Ast *indice;
+    Ast *valor;
+} ArrayAtrib;
+
+typedef struct array_valor {
+    int nodetype;
+    char nome[50];
+    Ast *indice;
+} ArrayValor;
 
 typedef struct flow { /*Estrutura de um desvio (if/else/while)*/
 	int nodetype;
@@ -69,8 +87,13 @@ VARI *ins(VARI *l, char n[], TipoVariavel tipo) {
 
     strcpy(new->name, n);
     new->valor = 0;
-	new->texto[0] = '\0';
+    new->texto[0] = '\0';
+    new->tamanho = 0;
+    new->eh_array = 0;
     new->tipo = tipo;
+	for (int i = 0; i < MAX_ARRAY; i++) {
+    	new->valores[i] = 0;
+	}
 
     new->prox = l;
 
@@ -152,12 +175,34 @@ Ast * newatrib(char s[50], Ast *v) { /*Função para um nó de atribuição*/
 	return (Ast *)new;
 }
 
-Ast *newdecl(TipoVariavel tipo, char nome[50]) {
+Ast *newarrayatrib(char nome[50], Ast *indice, Ast *valor) {
+    ArrayAtrib *new = (ArrayAtrib*)malloc(sizeof(ArrayAtrib));
+
+    new->nodetype = NODE_ARRAY_ATRIB;
+    strcpy(new->nome, nome);
+    new->indice = indice;
+    new->valor = valor;
+
+    return (Ast*)new;
+}
+
+Ast *newarrayvalor(char nome[50], Ast *indice) {
+    ArrayValor *new = (ArrayValor*)malloc(sizeof(ArrayValor));
+
+    new->nodetype = NODE_ARRAY_VALOR;
+    strcpy(new->nome, nome);
+    new->indice = indice;
+
+    return (Ast*)new;
+}
+
+Ast *newdecl(TipoVariavel tipo, char nome[50], int tamanho) {
     Declaracao *new = (Declaracao*)malloc(sizeof(Declaracao));
 
     new->nodetype = NODE_VAR;
     strcpy(new->nome, nome);
     new->tipo = tipo;
+    new->tamanho = tamanho;
 
     return (Ast*)new;
 }
@@ -196,6 +241,25 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 			}
 
 			break;
+		case NODE_LER:
+				aux = procurar_var(l1, ((NomeVariavel*)a->left)->var);
+
+				if (aux == NULL) {
+					printf("Erro: variável não declarada\n");
+					break;
+				}
+
+				if (aux->tipo == TIPO_TEXTO) {
+					scanf(" %99[^\n]", aux->texto);
+				} else {
+					scanf("%f", &aux->valor);
+
+					if (aux->tipo == TIPO_INTEIRO) {
+						aux->valor = (int)aux->valor;
+					}
+				}
+
+				break;
 		case NODE_IF:
 						if (eval(((Flow *)a)->cond) == 1) {	/*executa a condição / teste*/
 							if (((Flow *)a)->tl)		/*Se existir árvore à esquerda*/
@@ -233,12 +297,23 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 		case NODE_SUB: return eval(a->left) - eval(a->right);
 		case NODE_DIV: return eval(a->left) / eval(a->right);
 		case NODE_VAR: {
-						Declaracao *d = (Declaracao*)a;
+								Declaracao *d = (Declaracao*)a;
 
-						l1 = ins(l1, d->nome, d->tipo);
+								if (d->tamanho > MAX_ARRAY) {
+									printf("Erro: tamanho máximo do array é %d\n", MAX_ARRAY);
+									break;
+								}
 
-						break;
-		}
+								l1 = ins(l1, d->nome, d->tipo);
+
+								if (d->tamanho > 0) {
+									aux = l1;
+									aux->eh_array = 1;
+									aux->tamanho = d->tamanho;
+								}
+
+								break;
+								}
 		case NODE_ATRIB:
 								aux = procurar_var(l1, ((Atrib *)a)->s);
 
@@ -254,6 +329,47 @@ float eval(Ast *a) { /*Função que executa operações a partir de um nó*/
 								}
 
 								break;
+		case NODE_ARRAY_ATRIB: {
+									ArrayAtrib *ar = (ArrayAtrib*)a;
+
+									aux = procurar_var(l1, ar->nome);
+
+									if (aux == NULL || !aux->eh_array) {
+										printf("Erro: array não declarado\n");
+										break;
+									}
+
+									int indice = (int)eval(ar->indice);
+
+									if (indice < 0 || indice >= aux->tamanho) {
+										printf("Erro: índice fora dos limites do array\n");
+										break;
+									}
+
+									aux->valores[indice] = eval(ar->valor);
+
+									break;
+								}
+		case NODE_ARRAY_VALOR: {
+								ArrayValor *ar = (ArrayValor*)a;
+
+								aux = procurar_var(l1, ar->nome);
+
+								if (aux == NULL || !aux->eh_array) {
+									printf("Erro: array não declarado\n");
+									break;
+								}
+
+								int indice = (int)eval(ar->indice);
+
+								if (indice < 0 || indice >= aux->tamanho) {
+									printf("Erro: índice fora dos limites do array\n");
+									break;
+								}
+
+    return aux->valores[indice];
+}
+
 		case NODE_VALOR_VAR:	aux = procurar_var(l1,((NomeVariavel *)a)->var);
 								v = aux->valor;
 								break;
@@ -283,7 +399,7 @@ void yyerror (char *s){
 %token <real>NUM
 %token <op_log>CMP
 %token <str>VARS
-%token IF ELSE PRINT DECL WHILE TIPO_INT TIPO_FLOAT TIPO_STRING
+%token IF ELSE PRINT DECL WHILE LEIA TIPO_INT TIPO_FLOAT TIPO_STRING
 %token TEXTO
 
 %right '='
@@ -310,15 +426,19 @@ prog: stmt {
 ;
 
 	/*operações disponíveis*/
-stmt:	DECL VARS {$$ = newdecl(TIPO_REAL, $2);}
-    | 	TIPO_INT VARS {$$ = newdecl(TIPO_INTEIRO, $2);}
-    | 	TIPO_FLOAT VARS {$$ = newdecl(TIPO_REAL, $2);}
+stmt:	DECL VARS {$$ = newdecl(TIPO_REAL, $2, 0);}
+    | 	TIPO_INT VARS {$$ = newdecl(TIPO_INTEIRO, $2, 0);}
+    | 	TIPO_FLOAT VARS {$$ = newdecl(TIPO_REAL, $2, 0);}
+	|   TIPO_STRING VARS {$$ = newdecl(TIPO_TEXTO, $2, 0);}
+	| 	TIPO_INT VARS '[' NUM ']' {$$ = newdecl(TIPO_INTEIRO, $2, (int)$4);}	
+	| 	TIPO_FLOAT VARS '[' NUM ']' {$$ = newdecl(TIPO_REAL, $2, (int)$4);}
 	|	VARS '=' exp {$$ = newatrib($1,$3);}
+	| 	VARS '[' exp ']' '=' exp {$$ = newarrayatrib($1, $3, $6);}
 	|	IF '(' exp ')' '{' list '}' {$$ = newflow(NODE_IF, $3, $6, NULL);}
 	|	IF '(' exp ')' '{' list '}' ELSE '{' list '}' {$$ = newflow(NODE_IF_ELSE, $3, $6, $10);}
 	|   WHILE '(' exp ')' '{' list '}' {$$ = newflow(NODE_WHILE, $3, $6, NULL);}
 	| 	PRINT '(' exp ')' {$$ = newast(NODE_IMPRIMIR,$3,NULL);}
-	|   TIPO_STRING VARS {$$ = newdecl(TIPO_TEXTO, $2);}
+	| 	LEIA '(' VARS ')' {$$ = newast(NODE_LER, newvari(NODE_VALOR_VAR, $3), NULL);}
 	;
 
 exp: exp '+' exp {$$ = newast(NODE_SOMA,$1,$3);}
@@ -329,6 +449,7 @@ exp: exp '+' exp {$$ = newast(NODE_SOMA,$1,$3);}
     | exp CMP exp {$$ = newcmp($2,$1,$3);}
     | NUM {$$ = newvalor($1);}
     | VARS {$$ = newvari(NODE_VALOR_VAR,$1);}
+	| VARS '[' exp ']' { $$ = newarrayvalor($1, $3); }
 	| TEXTO { $$ = newtexto(yylval.str); }
     ;
 

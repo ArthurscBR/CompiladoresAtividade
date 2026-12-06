@@ -8,6 +8,7 @@ TEXTO \"([^\"\n]|\\.)*\"
 IF "SE"
 ELSE "SENAO"
 PRINT "escreva"
+LEIA "leia"
 DECL "var"
 TIPO_STRING "string"
 TIPO_INT "int"
@@ -22,6 +23,7 @@ WHILE "repete"
 {ELSE} {return ELSE;}
 {WHILE} {return WHILE;}
 {PRINT} {return PRINT;}
+{LEIA} {return LEIA;}
 {DECL} {return DECL;}
 
 {TIPO_INT} {
@@ -46,8 +48,10 @@ WHILE "repete"
 	return NUM;
 	}
 
-[-+()=/*^{};] {return *yytext;
-			}
+[-+()=/*^{};] { return *yytext; }
+
+"[" { return '['; }
+"]" { return ']'; }
 
 ">" {yylval.op_log = 1; return CMP; }
 "<" {yylval.op_log = 2; return CMP; }
